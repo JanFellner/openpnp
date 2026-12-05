@@ -45,7 +45,9 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.lang.reflect.Method;
 import java.security.InvalidParameterException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -84,10 +86,12 @@ import javax.swing.undo.UndoManager;
 import org.openpnp.Main;
 import org.openpnp.Translations;
 import org.openpnp.gui.components.CameraPanel;
+import org.openpnp.gui.components.KeyboardShortcutsDialog;
 import org.openpnp.gui.components.ThemeDialog;
 import org.openpnp.gui.importer.BoardImporter;
 import org.openpnp.gui.support.AbstractConfigurationWizard;
 import org.openpnp.gui.support.HeadCellValue;
+import org.openpnp.gui.support.Hotkeys;
 import org.openpnp.gui.support.Icons;
 import org.openpnp.gui.support.LengthCellValue;
 import org.openpnp.gui.support.MessageBoxes;
@@ -165,6 +169,9 @@ public class MainFrame extends JFrame {
     private JDialog frameCamera;
     private JDialog frameMachineControls;
     private Map<KeyStroke, Action> hotkeyActionMap;
+    private Hotkeys hotkeys;
+    /** While true, the global hotkeys are ignored, e.g. while a shortcut is being recorded. */
+    private volatile boolean hotkeysSuspended;
     private AbstractConfigurationWizard wizardWithActiveProcess = null;
     private UndoManager undoManager = new UndoManager();
     private boolean windowStyleMultiple;
@@ -274,6 +281,14 @@ public class MainFrame extends JFrame {
 
     public Map<KeyStroke, Action> getHotkeyActionMap() {
         return hotkeyActionMap;
+    }
+
+    public Hotkeys getHotkeys() {
+        return hotkeys;
+    }
+
+    public void setHotkeysSuspended(boolean hotkeysSuspended) {
+        this.hotkeysSuspended = hotkeysSuspended;
     }
 
     private Preferences prefs = Preferences.userNodeForPackage(MainFrame.class);
@@ -533,6 +548,7 @@ public class MainFrame extends JFrame {
         }
 
         mnWindows.add(new JMenuItem(editThemeAction));
+        mnWindows.add(new JMenuItem(editKeyboardShortcutsAction));
 
         // Help
         /////////////////////////////////////////////////////////////////////
@@ -577,7 +593,7 @@ public class MainFrame extends JFrame {
                     // Skip hotkey processing if a text input component has focus.
                     // This prevents accidental machine motion when editing text
                     // (e.g., using Ctrl+Shift+Arrow to select words).
-                    if (!UiUtils.isTextInputFocused()) {
+                    if (!hotkeysSuspended && !UiUtils.isTextInputFocused()) {
                         KeyStroke ks = KeyStroke.getKeyStrokeForEvent((KeyEvent) event);
                         Action action = hotkeyActionMap.get(ks);
                         if (action != null && action.isEnabled()) {
@@ -657,64 +673,7 @@ public class MainFrame extends JFrame {
         mnCommands.add(new JMenuItem(machineControlsPanel.homeAction));
         mnCommands.add(new JMenuItem(machineControlsPanel.startStopMachineAction));
 
-        int[] ctrl_shift_mask = {KeyEvent.CTRL_DOWN_MASK, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK};
-        for (int mask : ctrl_shift_mask) {
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_UP, mask),
-                    machineControlsPanel.getJogControlsPanel().yPlusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, mask),
-                    machineControlsPanel.getJogControlsPanel().yMinusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, mask),
-                    machineControlsPanel.getJogControlsPanel().xMinusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, mask),
-                    machineControlsPanel.getJogControlsPanel().xPlusAction);
-            // Diagonal XY jog on numpad 7/9/1/3 (NumLock on).
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD7, mask),
-                    machineControlsPanel.getJogControlsPanel().xMinusYPlusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD9, mask),
-                    machineControlsPanel.getJogControlsPanel().xPlusYPlusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD1, mask),
-                    machineControlsPanel.getJogControlsPanel().xMinusYMinusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD3, mask),
-                    machineControlsPanel.getJogControlsPanel().xPlusYMinusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_QUOTE, mask),
-                    machineControlsPanel.getJogControlsPanel().zPlusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_SLASH, mask),
-                    machineControlsPanel.getJogControlsPanel().zMinusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_COMMA, mask),
-                    machineControlsPanel.getJogControlsPanel().cPlusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_PERIOD, mask),
-                    machineControlsPanel.getJogControlsPanel().cMinusAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, mask),
-                    machineControlsPanel.getJogControlsPanel().lowerIncrementAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, mask),
-                    machineControlsPanel.getJogControlsPanel().raiseIncrementAction);
-            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_H, mask),
-                    machineControlsPanel.homeAction);
-        }
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_R, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                jobPanel.startPauseResumeJobAction); // Ctrl-Shift-R for Start
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_S, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                jobPanel.stepJobAction); // Ctrl-Shift-S for Step
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_A, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                jobPanel.stopJobAction); // Ctrl-Shift-A for Stop
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_P, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().xyParkAction); // Ctrl-Shift-P for xyPark
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_L, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().zParkAction); // Ctrl-Shift-P for zPark
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_Z, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().safezAction); // Ctrl-Shift-Z for safezAction
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_D, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().discardAction); // Ctrl-Shift-D for discard
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F1, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().setIncrement1Action);
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F2, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().setIncrement2Action);
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F3, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().setIncrement3Action);
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F4, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().setIncrement4Action);
-        hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK),
-                machineControlsPanel.getJogControlsPanel().setIncrement5Action);
+        registerHotkeys();
 
         isShiftDown = false;
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(
@@ -1294,6 +1253,78 @@ public class MainFrame extends JFrame {
             ThemeDialog.showThemeDialog(mainFrame);
         }
     };
+
+    private Action editKeyboardShortcutsAction = new AbstractAction(Translations.getString("Menu.Window.KeyboardShortcuts")) { //$NON-NLS-1$
+        @Override
+        public void actionPerformed(ActionEvent arg0) {
+            setHotkeysSuspended(true);
+            try {
+                KeyboardShortcutsDialog.showDialog(mainFrame, hotkeys, getJMenuBar());
+            }
+            finally {
+                setHotkeysSuspended(false);
+            }
+        }
+    };
+
+    /**
+     * Registers the global keyboard shortcuts with their defaults and applies the user's changes.
+     * The defaults are the long standing OpenPnP shortcuts plus numpad keys, which have no Swing
+     * default bindings.
+     */
+    private void registerHotkeys() {
+        hotkeys = new Hotkeys(hotkeyActionMap, prefs);
+        JogControlsPanel jog = machineControlsPanel.getJogControlsPanel();
+        int c = KeyEvent.CTRL_DOWN_MASK;
+        int cs = KeyEvent.CTRL_DOWN_MASK | KeyEvent.SHIFT_DOWN_MASK;
+
+        registerHotkey("JogYPlus", jog.yPlusAction, c, cs, KeyEvent.VK_UP, KeyEvent.VK_NUMPAD8); //$NON-NLS-1$
+        registerHotkey("JogYMinus", jog.yMinusAction, c, cs, KeyEvent.VK_DOWN, KeyEvent.VK_NUMPAD2); //$NON-NLS-1$
+        registerHotkey("JogXMinus", jog.xMinusAction, c, cs, KeyEvent.VK_LEFT, KeyEvent.VK_NUMPAD4); //$NON-NLS-1$
+        registerHotkey("JogXPlus", jog.xPlusAction, c, cs, KeyEvent.VK_RIGHT, KeyEvent.VK_NUMPAD6); //$NON-NLS-1$
+        registerHotkey("JogXMinusYPlus", jog.xMinusYPlusAction, c, cs, KeyEvent.VK_NUMPAD7); //$NON-NLS-1$
+        registerHotkey("JogXPlusYPlus", jog.xPlusYPlusAction, c, cs, KeyEvent.VK_NUMPAD9); //$NON-NLS-1$
+        registerHotkey("JogXMinusYMinus", jog.xMinusYMinusAction, c, cs, KeyEvent.VK_NUMPAD1); //$NON-NLS-1$
+        registerHotkey("JogXPlusYMinus", jog.xPlusYMinusAction, c, cs, KeyEvent.VK_NUMPAD3); //$NON-NLS-1$
+        registerHotkey("JogZPlus", jog.zPlusAction, c, cs, KeyEvent.VK_QUOTE, KeyEvent.VK_ADD); //$NON-NLS-1$
+        registerHotkey("JogZMinus", jog.zMinusAction, c, cs, KeyEvent.VK_SLASH, KeyEvent.VK_SUBTRACT); //$NON-NLS-1$
+        registerHotkey("JogCPlus", jog.cPlusAction, c, cs, KeyEvent.VK_COMMA); //$NON-NLS-1$
+        registerHotkey("JogCMinus", jog.cMinusAction, c, cs, KeyEvent.VK_PERIOD); //$NON-NLS-1$
+        registerHotkey("LowerJogIncrement", jog.lowerIncrementAction, c, cs, KeyEvent.VK_MINUS); //$NON-NLS-1$
+        registerHotkey("RaiseJogIncrement", jog.raiseIncrementAction, c, cs, KeyEvent.VK_EQUALS); //$NON-NLS-1$
+        registerHotkey("Home", machineControlsPanel.homeAction, c, cs, KeyEvent.VK_H); //$NON-NLS-1$
+        registerHotkey("JobStartPauseResume", jobPanel.startPauseResumeJobAction, cs, 0, KeyEvent.VK_R); //$NON-NLS-1$
+        registerHotkey("JobStep", jobPanel.stepJobAction, cs, 0, KeyEvent.VK_S); //$NON-NLS-1$
+        registerHotkey("JobStop", jobPanel.stopJobAction, cs, 0, KeyEvent.VK_A); //$NON-NLS-1$
+        registerHotkey("ParkXY", jog.xyParkAction, cs, 0, KeyEvent.VK_P); //$NON-NLS-1$
+        registerHotkey("ParkZ", jog.zParkAction, cs, 0, KeyEvent.VK_L); //$NON-NLS-1$
+        registerHotkey("SafeZ", jog.safezAction, cs, 0, KeyEvent.VK_Z); //$NON-NLS-1$
+        registerHotkey("Discard", jog.discardAction, cs, 0, KeyEvent.VK_D); //$NON-NLS-1$
+        registerHotkey("JogIncrement1", jog.setIncrement1Action, cs, 0, KeyEvent.VK_F1); //$NON-NLS-1$
+        registerHotkey("JogIncrement2", jog.setIncrement2Action, cs, 0, KeyEvent.VK_F2); //$NON-NLS-1$
+        registerHotkey("JogIncrement3", jog.setIncrement3Action, cs, 0, KeyEvent.VK_F3); //$NON-NLS-1$
+        registerHotkey("JogIncrement4", jog.setIncrement4Action, cs, 0, KeyEvent.VK_F4); //$NON-NLS-1$
+        registerHotkey("JogIncrement5", jog.setIncrement5Action, cs, 0, KeyEvent.VK_F5); //$NON-NLS-1$
+
+        hotkeys.load();
+        hotkeys.apply();
+    }
+
+    /**
+     * Registers a hotkey whose defaults are each of the keyCodes with mask1 and, unless 0, with
+     * mask2.
+     */
+    private void registerHotkey(String id, Action action, int mask1, int mask2, int... keyCodes) {
+        List<KeyStroke> defaults = new ArrayList<>();
+        for (int keyCode : keyCodes) {
+            defaults.add(KeyStroke.getKeyStroke(keyCode, mask1));
+            if (mask2 != 0) {
+                defaults.add(KeyStroke.getKeyStroke(keyCode, mask2));
+            }
+        }
+        hotkeys.register(id, Translations.getString("Hotkeys." + id), action, //$NON-NLS-1$
+                defaults.toArray(new KeyStroke[0]));
+    }
 
     private Action saveConfigAction = new AbstractAction(Translations.getString("Menu.File.SaveConfiguration")) { //$NON-NLS-1$
         @Override
