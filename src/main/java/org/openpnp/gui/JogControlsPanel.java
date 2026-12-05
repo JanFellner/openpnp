@@ -59,6 +59,7 @@ import org.openpnp.spi.Actuator;
 import org.openpnp.spi.Feeder;
 import org.openpnp.spi.Head;
 import org.openpnp.spi.HeadMountable;
+import org.openpnp.spi.Locatable.LocationOption;
 import org.openpnp.spi.Machine;
 import org.openpnp.spi.Nozzle;
 import org.openpnp.spi.Nozzle.RotationMode;
@@ -220,6 +221,26 @@ public class JogControlsPanel extends JPanel {
             cPos -= jogIncrement;
         }
 
+        // Stop at the soft limits instead of refusing the move: a jog that would cross a soft
+        // limit moves the jogged axis right up to the limit. Only the jogged linear axes are
+        // limited; rotation keeps its own limit and wrap-around handling in the motion planner.
+        if (x != 0 || y != 0 || z != 0) {
+            Location limitedLocation = tool
+                    .getApproximativeLocation(l, new Location(l.getUnits(), xPos, yPos, zPos, cPos),
+                            LocationOption.ApplySoftLimits)
+                    .convertToUnits(l.getUnits());
+            double xLimited = limitJog(x, l.getX(), xPos, limitedLocation.getX());
+            double yLimited = limitJog(y, l.getY(), yPos, limitedLocation.getY());
+            double zLimited = limitJog(z, l.getZ(), zPos, limitedLocation.getZ());
+            boolean limited = xLimited != xPos || yLimited != yPos || zLimited != zPos;
+            xPos = xLimited;
+            yPos = yLimited;
+            zPos = zLimited;
+            if (limited) {
+                Logger.info("Jog of {} stopped at the soft limit.", tool.getName()); //$NON-NLS-1$
+            }
+        }
+
         Location targetLocation = new Location(l.getUnits(), xPos, yPos, zPos, cPos);
 
         machineControlsPanel.checkJogMotionSafety(tool, targetLocation);
@@ -227,6 +248,28 @@ public class JogControlsPanel extends JPanel {
         tool.moveTo(targetLocation, MotionOption.JogMotion); 
 
         MovableUtils.fireTargetedUserAction(tool, true);
+    }
+
+    /**
+     * Returns the jog target of one axis, limited to the soft limit.
+     * 
+     * @param direction The jog direction of the axis: 0, positive or negative.
+     * @param current The current coordinate.
+     * @param requested The requested target coordinate.
+     * @param limited The requested target coordinate limited to the soft limits.
+     * @return The coordinate to move to. Never moves against the jog direction, e.g. if the axis
+     *         already is slightly beyond the limit.
+     */
+    static double limitJog(int direction, double current, double requested, double limited) {
+        // Ignore round-off from the raw axis transformation.
+        final double tolerance = 1e-6;
+        if (direction == 0 || Math.abs(limited - requested) <= tolerance) {
+            return requested;
+        }
+        if ((direction > 0 && limited < current) || (direction < 0 && limited > current)) {
+            return current;
+        }
+        return limited;
     }
 
     private boolean pointWithinTriangle(Location p1, Location p2, Location p3, Location p) {
