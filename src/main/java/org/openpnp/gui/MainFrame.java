@@ -667,6 +667,15 @@ public class MainFrame extends JFrame {
                     machineControlsPanel.getJogControlsPanel().xMinusAction);
             hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, mask),
                     machineControlsPanel.getJogControlsPanel().xPlusAction);
+            // Diagonal XY jog on numpad 7/9/1/3 (NumLock on).
+            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD7, mask),
+                    machineControlsPanel.getJogControlsPanel().xMinusYPlusAction);
+            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD9, mask),
+                    machineControlsPanel.getJogControlsPanel().xPlusYPlusAction);
+            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD1, mask),
+                    machineControlsPanel.getJogControlsPanel().xMinusYMinusAction);
+            hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD3, mask),
+                    machineControlsPanel.getJogControlsPanel().xPlusYMinusAction);
             hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_QUOTE, mask),
                     machineControlsPanel.getJogControlsPanel().zPlusAction);
             hotkeyActionMap.put(KeyStroke.getKeyStroke(KeyEvent.VK_SLASH, mask),

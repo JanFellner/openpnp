@@ -70,6 +70,10 @@ public class Icons {
     public static Icon arrowDown = getIcon("/icons/arrow-down.svg");
     public static Icon arrowLeft = getIcon("/icons/arrow-left.svg");
     public static Icon arrowRight = getIcon("/icons/arrow-right.svg");
+    public static Icon arrowUpLeft = getIcon("/icons/arrow-up-left.svg");
+    public static Icon arrowUpRight = getIcon("/icons/arrow-up-right.svg");
+    public static Icon arrowDownLeft = getIcon("/icons/arrow-down-left.svg");
+    public static Icon arrowDownRight = getIcon("/icons/arrow-down-right.svg");
     public static Icon home = getIcon("/icons/home.svg");
     public static Icon homeWarning = getIcon("/icons/home_warning.svg");
     public static Icon refresh = getIcon("/icons/refresh.svg");

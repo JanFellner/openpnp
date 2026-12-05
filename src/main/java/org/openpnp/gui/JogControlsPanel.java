@@ -107,6 +107,10 @@ public class JogControlsPanel extends JPanel {
         xMinusAction.setEnabled(enabled);
         yPlusAction.setEnabled(enabled);
         yMinusAction.setEnabled(enabled);
+        xMinusYPlusAction.setEnabled(enabled);
+        xPlusYPlusAction.setEnabled(enabled);
+        xMinusYMinusAction.setEnabled(enabled);
+        xPlusYMinusAction.setEnabled(enabled);
         zPlusAction.setEnabled(enabled);
         zMinusAction.setEnabled(enabled);
         cPlusAction.setEnabled(enabled);
@@ -328,6 +332,23 @@ public class JogControlsPanel extends JPanel {
         yPlusButton.setHideActionText(true);
         panelControls.add(yPlusButton, "8, 4"); //$NON-NLS-1$
 
+        // Diagonal XY jog buttons in the corners of the XY cross.
+        JButton xMinusYPlusButton = new JButton(xMinusYPlusAction);
+        xMinusYPlusButton.setHideActionText(true);
+        panelControls.add(xMinusYPlusButton, "6, 4"); //$NON-NLS-1$
+
+        JButton xPlusYPlusButton = new JButton(xPlusYPlusAction);
+        xPlusYPlusButton.setHideActionText(true);
+        panelControls.add(xPlusYPlusButton, "10, 4"); //$NON-NLS-1$
+
+        JButton xMinusYMinusButton = new JButton(xMinusYMinusAction);
+        xMinusYMinusButton.setHideActionText(true);
+        panelControls.add(xMinusYMinusButton, "6, 8"); //$NON-NLS-1$
+
+        JButton xPlusYMinusButton = new JButton(xPlusYMinusAction);
+        xPlusYMinusButton.setHideActionText(true);
+        panelControls.add(xPlusYMinusButton, "10, 8"); //$NON-NLS-1$
+
         JButton zUpButton = new JButton(zPlusAction);
         zUpButton.setHideActionText(true);
         panelControls.add(zUpButton, "14, 4"); //$NON-NLS-1$
@@ -520,6 +541,39 @@ public class JogControlsPanel extends JPanel {
         @Override
         public void actionPerformed(ActionEvent arg0) {
             jog(-1, 0, 0, 0);
+        }
+    };
+
+    // Diagonal XY jog: X and Y each move by the jog increment in a single move.
+    @SuppressWarnings("serial")
+    public Action xMinusYPlusAction = new AbstractAction("X- Y+", Icons.arrowUpLeft) { //$NON-NLS-1$
+        @Override
+        public void actionPerformed(ActionEvent arg0) {
+            jog(-1, 1, 0, 0);
+        }
+    };
+
+    @SuppressWarnings("serial")
+    public Action xPlusYPlusAction = new AbstractAction("X+ Y+", Icons.arrowUpRight) { //$NON-NLS-1$
+        @Override
+        public void actionPerformed(ActionEvent arg0) {
+            jog(1, 1, 0, 0);
+        }
+    };
+
+    @SuppressWarnings("serial")
+    public Action xMinusYMinusAction = new AbstractAction("X- Y-", Icons.arrowDownLeft) { //$NON-NLS-1$
+        @Override
+        public void actionPerformed(ActionEvent arg0) {
+            jog(-1, -1, 0, 0);
+        }
+    };
+
+    @SuppressWarnings("serial")
+    public Action xPlusYMinusAction = new AbstractAction("X+ Y-", Icons.arrowDownRight) { //$NON-NLS-1$
+        @Override
+        public void actionPerformed(ActionEvent arg0) {
+            jog(1, -1, 0, 0);
         }
     };
 
