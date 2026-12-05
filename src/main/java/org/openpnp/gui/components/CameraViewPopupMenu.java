@@ -27,6 +27,7 @@ import javax.swing.AbstractAction;
 import javax.swing.Action;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JColorChooser;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -38,6 +39,7 @@ import org.openpnp.gui.components.CameraView.RenderingQuality;
 import org.openpnp.gui.components.CameraView.ZoomSensitivity;
 import org.openpnp.gui.components.reticle.CrosshairReticle;
 import org.openpnp.gui.components.reticle.FiducialReticle;
+import org.openpnp.gui.components.reticle.FootprintReticle;
 import org.openpnp.gui.components.reticle.GridReticle;
 import org.openpnp.gui.components.reticle.Reticle;
 import org.openpnp.gui.components.reticle.RulerReticle;
@@ -87,6 +89,8 @@ public class CameraViewPopupMenu extends JPopupMenu {
         reticleMenu = createReticleMenu();
 
         add(reticleMenu);
+
+        add(createFootprintOverlayMenu());
 
         JCheckBoxMenuItem chkShowImageInfo = new JCheckBoxMenuItem(showImageInfoAction);
         chkShowImageInfo.setSelected(cameraView.isShowImageInfo());
@@ -273,6 +277,86 @@ public class CameraViewPopupMenu extends JPopupMenu {
             }
         });
         return menuItem;
+    }
+
+    /**
+     * Menu to style the package footprint overlay, which is shown while a package is being edited.
+     */
+    private JMenu createFootprintOverlayMenu() {
+        final FootprintReticle.Style style = cameraView.getFootprintReticleStyle();
+        JMenu menu = new JMenu("Footprint Overlay");
+
+        menu.add(createFootprintColorMenu("Pad Color", style.getPadColor(), (color) -> {
+            style.setPadColor(color);
+            cameraView.saveFootprintReticleStyle();
+        }));
+        JCheckBoxMenuItem padFilled = new JCheckBoxMenuItem("Fill Pads");
+        padFilled.setSelected(style.isPadFilled());
+        padFilled.addActionListener((e) -> {
+            style.setPadFilled(padFilled.isSelected());
+            cameraView.saveFootprintReticleStyle();
+        });
+        menu.add(padFilled);
+
+        menu.addSeparator();
+
+        menu.add(createFootprintColorMenu("Pin 1 Color", style.getMarkColor(), (color) -> {
+            style.setMarkColor(color);
+            cameraView.saveFootprintReticleStyle();
+        }));
+        JCheckBoxMenuItem markFilled = new JCheckBoxMenuItem("Fill Pin 1");
+        markFilled.setSelected(style.isMarkFilled());
+        markFilled.addActionListener((e) -> {
+            style.setMarkFilled(markFilled.isSelected());
+            cameraView.saveFootprintReticleStyle();
+        });
+        menu.add(markFilled);
+
+        menu.addSeparator();
+
+        JMenuItem reset = new JMenuItem("Reset to Defaults");
+        reset.addActionListener((e) -> {
+            style.setPadColor(FootprintReticle.Style.DEFAULT_PAD_COLOR);
+            style.setMarkColor(FootprintReticle.Style.DEFAULT_MARK_COLOR);
+            style.setPadFilled(false);
+            style.setMarkFilled(false);
+            cameraView.saveFootprintReticleStyle();
+        });
+        menu.add(reset);
+
+        return menu;
+    }
+
+    private JMenu createFootprintColorMenu(String name, Color current,
+            java.util.function.Consumer<Color> setter) {
+        JMenu menu = new JMenu(name);
+        ButtonGroup buttonGroup = new ButtonGroup();
+        String[] names = { "Yellow", "Red", "Green", "Orange", "Blue", "Cyan", "Magenta", "White" };
+        Color[] colors = { Color.yellow, Color.red, Color.green, Color.decode("#ffd35d"),
+                Color.blue, Color.cyan, Color.magenta, Color.white };
+        boolean matched = false;
+        for (int i = 0; i < names.length; i++) {
+            final Color color = colors[i];
+            JRadioButtonMenuItem menuItem = new JRadioButtonMenuItem(names[i]);
+            buttonGroup.add(menuItem);
+            if (color.equals(current)) {
+                menuItem.setSelected(true);
+                matched = true;
+            }
+            menuItem.addActionListener((e) -> setter.accept(color));
+            menu.add(menuItem);
+        }
+        JRadioButtonMenuItem custom = new JRadioButtonMenuItem("Custom...");
+        buttonGroup.add(custom);
+        custom.setSelected(!matched);
+        custom.addActionListener((e) -> {
+            Color color = JColorChooser.showDialog(MainFrame.get(), name, current);
+            if (color != null) {
+                setter.accept(color);
+            }
+        });
+        menu.add(custom);
+        return menu;
     }
 
     private JMenu createCrosshairReticleOptionsMenu(final CrosshairReticle reticle) {

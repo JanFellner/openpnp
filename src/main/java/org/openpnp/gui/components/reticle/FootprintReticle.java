@@ -25,18 +25,108 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
+import java.util.prefs.Preferences;
 
 import org.openpnp.model.Footprint;
 import org.openpnp.model.Length;
 import org.openpnp.model.LengthUnit;
 
 public class FootprintReticle implements Reticle {
-    private Color color;
+    /**
+     * How the footprint overlay is drawn. The defaults reproduce the original look: all pads,
+     * including the marked (pin 1) pad, as a yellow outline.
+     */
+    public static class Style {
+        public static final Color DEFAULT_PAD_COLOR = Color.yellow;
+        public static final Color DEFAULT_MARK_COLOR = Color.yellow;
+
+        private static final String PAD_COLOR = ".padColor";
+        private static final String MARK_COLOR = ".markColor";
+        private static final String PAD_FILLED = ".padFilled";
+        private static final String MARK_FILLED = ".markFilled";
+
+        private Color padColor = DEFAULT_PAD_COLOR;
+        private Color markColor = DEFAULT_MARK_COLOR;
+        private boolean padFilled = false;
+        private boolean markFilled = false;
+
+        public Color getPadColor() {
+            return padColor;
+        }
+
+        public void setPadColor(Color padColor) {
+            this.padColor = padColor;
+        }
+
+        public Color getMarkColor() {
+            return markColor;
+        }
+
+        public void setMarkColor(Color markColor) {
+            this.markColor = markColor;
+        }
+
+        public boolean isPadFilled() {
+            return padFilled;
+        }
+
+        public void setPadFilled(boolean padFilled) {
+            this.padFilled = padFilled;
+        }
+
+        public boolean isMarkFilled() {
+            return markFilled;
+        }
+
+        public void setMarkFilled(boolean markFilled) {
+            this.markFilled = markFilled;
+        }
+
+        /**
+         * Loads the style from the preferences, using the defaults for any missing key.
+         */
+        public static Style load(Preferences prefs, String keyPrefix) {
+            Style style = new Style();
+            style.padColor = new Color(prefs.getInt(keyPrefix + PAD_COLOR, DEFAULT_PAD_COLOR.getRGB()), true);
+            style.markColor = new Color(prefs.getInt(keyPrefix + MARK_COLOR, DEFAULT_MARK_COLOR.getRGB()), true);
+            style.padFilled = prefs.getBoolean(keyPrefix + PAD_FILLED, false);
+            style.markFilled = prefs.getBoolean(keyPrefix + MARK_FILLED, false);
+            return style;
+        }
+
+        public void save(Preferences prefs, String keyPrefix) {
+            prefs.putInt(keyPrefix + PAD_COLOR, padColor.getRGB());
+            prefs.putInt(keyPrefix + MARK_COLOR, markColor.getRGB());
+            prefs.putBoolean(keyPrefix + PAD_FILLED, padFilled);
+            prefs.putBoolean(keyPrefix + MARK_FILLED, markFilled);
+            try {
+                prefs.flush();
+            }
+            catch (Exception e) {
+                // ignore, like the other camera view preferences
+            }
+        }
+    }
+
     private Footprint footprint;
+    private Style style;
 
     public FootprintReticle(Footprint footprint) {
+        this(footprint, new Style());
+    }
+
+    public FootprintReticle(Footprint footprint, Style style) {
         this.footprint = footprint;
-        this.color = Color.yellow;
+        this.style = style;
+    }
+
+    public Style getStyle() {
+        return style;
+    }
+
+    public void setStyle(Style style) {
+        this.style = style;
     }
 
     @Override
@@ -46,12 +136,7 @@ public class FootprintReticle implements Reticle {
 
         g2d.setStroke(new BasicStroke(1f));
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2d.setColor(color);
 
-        Shape shape = footprint.getPadsShape();
-        if (shape == null) {
-            return;
-        }
         // Determine the scaling factor to go from Outline units to
         // Camera units.
         Length l = new Length(1, footprint.getUnits());
@@ -70,8 +155,32 @@ public class FootprintReticle implements Reticle {
         // Left-hand coordinate system, Y inverted.
         tx.scale(unitScale / cameraUnitsPerPixelX, -unitScale / cameraUnitsPerPixelY);
 
-        // Transform the Shape and draw it out.
-        shape = tx.createTransformedShape(shape);
+        // Transform the Shapes and draw them out. The marked (pin 1) pad is drawn last, in its
+        // own style, so it stays visible on top.
+        drawShape(g2d, tx.createTransformedShape(getPadsShape(false)),
+                style.getPadColor(), style.isPadFilled());
+        drawShape(g2d, tx.createTransformedShape(getPadsShape(true)),
+                style.getMarkColor(), style.isMarkFilled());
+    }
+
+    private static void drawShape(Graphics2D g2d, Shape shape, Color color, boolean filled) {
+        g2d.setColor(color);
+        if (filled) {
+            g2d.fill(shape);
+        }
         g2d.draw(shape);
+    }
+
+    /**
+     * @return The combined shape of all pads whose mark (pin 1) state equals marked.
+     */
+    private Shape getPadsShape(boolean marked) {
+        Path2D.Double shape = new Path2D.Double();
+        for (Footprint.Pad pad : footprint.getPads()) {
+            if (pad.getMark() == marked) {
+                shape.append(pad.getShape(), false);
+            }
+        }
+        return shape;
     }
 }

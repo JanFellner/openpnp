@@ -69,6 +69,7 @@ import javax.swing.SwingUtilities;
 
 import org.openpnp.CameraListener;
 import org.openpnp.gui.MainFrame;
+import org.openpnp.gui.components.reticle.FootprintReticle;
 import org.openpnp.gui.components.reticle.Reticle;
 import org.openpnp.gui.support.LengthConverter;
 import org.openpnp.machine.reference.camera.AbstractBroadcastingCamera;
@@ -94,6 +95,7 @@ public class CameraView extends JComponent implements CameraListener {
     private static final String DEFAULT_RETICLE_KEY = "DEFAULT_RETICLE_KEY";
     private static final String PREF_ZOOM_INCREMENT = "CamerView.zoomIncrement";
     private static final String PREF_RENDERING_QUALITY = "CamerView.renderingQuality";
+    private static final String PREF_FOOTPRINT_RETICLE = "CamerView.footprintReticle";
 
     public enum ZoomSensitivity {
         High,
@@ -204,6 +206,12 @@ public class CameraView extends JComponent implements CameraListener {
 
     private Preferences prefs = Preferences.userNodeForPackage(CameraView.class);
 
+    /**
+     * Style of the package footprint overlay, per camera. Shared by all FootprintReticles shown in
+     * this view, so changes apply immediately.
+     */
+    private FootprintReticle.Style footprintReticleStyle = new FootprintReticle.Style();
+
     private String text;
 
     private boolean showImageInfo;
@@ -284,6 +292,10 @@ public class CameraView extends JComponent implements CameraListener {
         return PREF_RENDERING_QUALITY + "." + camera.getId();
     }
 
+    private String getFootprintReticlePrefKey() {
+        return PREF_FOOTPRINT_RETICLE + "." + camera.getId();
+    }
+
     public void addActionListener(CameraViewActionListener listener) {
         if (!actionListeners.contains(listener)) {
             actionListeners.add(listener);
@@ -332,6 +344,15 @@ public class CameraView extends JComponent implements CameraListener {
         catch (Exception e) {
             // ignore errors
         }
+
+        // load the footprint overlay style; the defaults keep the original look
+        footprintReticleStyle = FootprintReticle.Style.load(prefs, getFootprintReticlePrefKey());
+        for (Reticle reticle : reticles.values()) {
+            if (reticle instanceof FootprintReticle) {
+                ((FootprintReticle) reticle).setStyle(footprintReticleStyle);
+            }
+        }
+
         // turn on capture for the new camera
         if (this.camera != null) {
             this.camera.startContinuousCapture(this);
@@ -371,8 +392,23 @@ public class CameraView extends JComponent implements CameraListener {
             removeReticle(key);
         }
         else {
+            if (reticle instanceof FootprintReticle) {
+                ((FootprintReticle) reticle).setStyle(footprintReticleStyle);
+            }
             reticles.put(key, reticle);
         }
+    }
+
+    public FootprintReticle.Style getFootprintReticleStyle() {
+        return footprintReticleStyle;
+    }
+
+    /**
+     * Saves the footprint overlay style after it has been changed and repaints the view.
+     */
+    public void saveFootprintReticleStyle() {
+        footprintReticleStyle.save(prefs, getFootprintReticlePrefKey());
+        repaint();
     }
 
     public Reticle getReticle(Object key) {
